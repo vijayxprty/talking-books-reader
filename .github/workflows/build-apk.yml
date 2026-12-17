@@ -1,0 +1,57 @@
+name: Build Talking Books APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Run unit tests
+        run: gradle testDebugUnitTest --no-daemon
+
+      # Public repo: no signing key lives here. CI builds the release APK
+      # unsigned; the maintainer signs it locally with the private key
+      # before distribution, so every release shares one signature.
+      - name: Assemble release APK (unsigned)
+        run: gradle assembleRelease --no-daemon
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release-unsigned.apk talking-books-v1.0.0-unsigned.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: talking-books-apk
+          path: talking-books-v1.0.0-unsigned.apk
+          if-no-files-found: error
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Talking Books v1.0.0
+          files: talking-books-v1.0.0-unsigned.apk
+          body: |
+            Talking Books v1.0.0 — free, fully offline Android talking-PDF companion.
+            Hindi-first read-aloud, voice talking mode, grounded Q&A with page
+            citations, exact pause/resume per book. No account, no internet.
